@@ -1,0 +1,8 @@
+{
+  "roads": [
+    { "name": "North", "vehicles": 12, "time": 43 },
+    { "name": "East", "vehicles": 10, "time": 36 },
+    { "name": "South", "vehicles": 8, "time": 29 },
+    { "name": "West", "vehicles": 3, "time": 10 }
+  ]
+}

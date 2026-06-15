@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>DAA Smart Traffic - Actuated Greedy Control</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f172a; color: white; text-align: center; margin: 0; padding: 20px; }
+        .header-box { margin-bottom: 20px; border-bottom: 2px solid #334155; padding-bottom: 10px; }
+        .container { display: flex; justify-content: center; gap: 30px; flex-wrap: wrap; align-items: flex-start; }
+        
+        /* JUNCTION VIEW */
+        .junction { width: 380px; height: 380px; background: #1e293b; border-radius: 25px; position: relative; border: 6px solid #334155; box-shadow: 0 20px 50px rgba(0,0,0,0.5); overflow: hidden; }
+        .roadV { width: 100px; height: 100%; left: 140px; position: absolute; background: #0f172a; }
+        .roadH { height: 100px; width: 100%; top: 140px; position: absolute; background: #0f172a; }
+        .roadV::after { content: ""; position: absolute; left: 49px; height: 100%; border-left: 2px dashed #64748b; }
+        .roadH::after { content: ""; position: absolute; top: 49px; width: 100%; border-top: 2px dashed #64748b; }
+
+        .signal { width: 34px; height: 34px; border-radius: 50%; position: absolute; background: #450a0a; border: 3px solid #0f172a; transition: 0.4s; }
+        #north { top: 100px; left: 173px; }
+        #south { bottom: 100px; left: 173px; }
+        #east { right: 100px; top: 173px; }
+        #west { left: 100px; top: 173px; }
+
+        /* CONTROL PANEL */
+        .panel { background: white; color: #1e293b; padding: 25px; border-radius: 20px; width: 380px; text-align: left; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        h3 { margin-top: 0; color: #2563eb; display: flex; align-items: center; gap: 10px; }
+        textarea { width: 95%; height: 120px; border-radius: 8px; border: 2px solid #e2e8f0; padding: 10px; font-family: 'Courier New', monospace; font-size: 12px; margin-top: 10px; }
+        .btn { background: #2563eb; color: white; border: none; padding: 12px; width: 100%; border-radius: 8px; cursor: pointer; font-weight: bold; margin-top: 10px; transition: 0.2s; }
+        .btn:hover { background: #1d4ed8; }
+        .btn-start { background: #10b981; margin-top: 20px; font-size: 18px; }
+        .btn-start:hover { background: #059669; }
+
+        /* CAR ANIMATION */
+        .car { width: 18px; height: 28px; background: #facc15; position: absolute; border-radius: 4px; z-index: 10; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .car.horiz { width: 28px; height: 18px; }
+        
+        #timer-text { font-size: 32px; font-weight: 800; color: #38bdf8; margin: 10px 0; }
+        #status-msg { font-size: 14px; font-weight: bold; color: #ef4444; }
+    </style>
+</head>
+<body>
+
+    <div class="header-box">
+        <h1>🚦 Smart Traffic Logic (DAA Mini-Project)</h1>
+        <p>Greedy Prioritization + Actuated Gap-Out Heuristic</p>
+    </div>
+
+    <div id="timer-text">SYSTEM STANDBY</div>
+
+    <div class="container">
+        <div class="junction" id="junction">
+            <div class="roadV"></div><div class="roadH"></div>
+            <div class="signal" id="north"></div>
+            <div class="signal" id="south"></div>
+            <div class="signal" id="east"></div>
+            <div class="signal" id="west"></div>
+        </div>
+
+        <div class="panel">
+            <h3>⚙️ DAA Input</h3>
+            <span style="font-size: 12px; color: #64748b;">Paste the JSON block from your C++ terminal:</span>
+            <textarea id="jsonInput" placeholder='{ "roads": [...] }'></textarea>
+            <button class="btn" onclick="syncData()">Apply Greedy Strategy</button>
+            <div id="status-msg">Waiting for Greedy Data...</div>
+            <hr style="margin: 20px 0;">
+            <button class="btn btn-start" onclick="beginSimulation()">▶ START SIMULATION</button>
+        </div>
+    </div>
+
+<script>
+let ddaSchedule = null;
+let activeCars = 0;
+
+function syncData() {
+    const val = document.getElementById("jsonInput").value;
+    try {
+        ddaSchedule = JSON.parse(val);
+        const status = document.getElementById("status-msg");
+        status.innerText = "✅ Strategy Loaded (Priority Queue Sorted)";
+        status.style.color = "#10b981";
+    } catch (e) {
+        alert("Invalid JSON format! Copy the entire output including { and }");
+    }
+}
+
+function spawnVehicle(direction) {
+    activeCars++;
+    const car = document.createElement("div");
+    car.className = "car";
+    const box = document.getElementById("junction");
+
+    if(direction === "North") { car.style.left = "181px"; car.style.top = "-40px"; }
+    if(direction === "South") { car.style.left = "141px"; car.style.top = "380px"; }
+    if(direction === "East")  { car.className += " horiz"; car.style.left = "380px"; car.style.top = "181px"; }
+    if(direction === "West")  { car.className += " horiz"; car.style.left = "-40px"; car.style.top = "141px"; }
+
+    box.appendChild(car);
+    let speed = 3.5 + Math.random() * 2;
+    let pos = -40;
+
+    let move = setInterval(() => {
+        pos += speed;
+        if(direction === "North") car.style.top = pos + "px";
+        if(direction === "South") car.style.top = (380 - pos - 28) + "px";
+        if(direction === "East")  car.style.left = (380 - pos - 28) + "px";
+        if(direction === "West")  car.style.left = pos + "px";
+
+        if(pos > 420) {
+            clearInterval(move);
+            car.remove();
+            activeCars--;
+        }
+    }, 20);
+}
+
+function beginSimulation() {
+    if(!ddaSchedule) return alert("Paste your C++ JSON output first!");
+    
+    let currentRoadIdx = 0;
+
+    function executeCycle() {
+        if(currentRoadIdx >= ddaSchedule.roads.length) currentRoadIdx = 0;
+        let road = ddaSchedule.roads[currentRoadIdx];
+
+        // Reset Signals
+        document.querySelectorAll(".signal").forEach(s => {
+            s.style.background = "#450a0a";
+            s.style.boxShadow = "none";
+        });
+
+        // Set Green
+        const signalEl = document.getElementById(road.name.toLowerCase());
+        signalEl.style.background = "#22c55e";
+        signalEl.style.boxShadow = "0 0 25px #22c55e";
+
+        // Staggered Spawning
+        let spawnedCount = 0;
+        let spawnInterval = setInterval(() => {
+            if(spawnedCount < road.vehicles) {
+                spawnVehicle(road.name);
+                spawnedCount++;
+            } else {
+                clearInterval(spawnInterval);
+            }
+        }, 500);
+
+        let timeRemaining = road.time;
+        let clock = setInterval(() => {
+            document.getElementById("timer-text").innerText = `${road.name.toUpperCase()}: ${timeRemaining}s`;
+
+            // THE "SMART" HEURISTIC: Skip if all cars passed
+            if(spawnedCount >= road.vehicles && activeCars === 0 && timeRemaining > 2) {
+                document.getElementById("timer-text").innerText = "GAP DETECTED: SWITCHING...";
+                timeRemaining = 0;
+            }
+
+            if(timeRemaining <= 0) {
+                clearInterval(clock);
+                currentRoadIdx++;
+                executeCycle();
+            }
+            timeRemaining--;
+        }, 1000);
+    }
+
+    executeCycle();
+}
+</script>
+</body>
+</html>
+
